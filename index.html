@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Budget Tracker</title>
+
+<!-- Google Font -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+<style>
+*{
+    box-sizing: border-box;
+    font-family: 'Poppins', sans-serif;
+}
+
+body{
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.container{
+    width: 420px;
+    background: #ffffff;
+    border-radius: 15px;
+    padding: 20px;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.2);
+    animation: fadeIn 0.8s ease;
+}
+
+@keyframes fadeIn{
+    from{opacity:0; transform:translateY(20px);}
+    to{opacity:1; transform:translateY(0);}
+}
+
+h1{
+    text-align: center;
+    margin-bottom: 15px;
+    color: #333;
+}
+
+.form input, .form select{
+    width: 100%;
+    padding: 10px;
+    margin: 6px 0;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+}
+
+.form button{
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #43cea2, #185a9d);
+    color: white;
+    font-size: 15px;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.form button:hover{
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+}
+
+.totals{
+    background: #f7f7ff;
+    border-radius: 10px;
+    padding: 10px;
+    margin-top: 15px;
+}
+
+.totals p{
+    display: flex;
+    justify-content: space-between;
+    font-weight: 600;
+}
+
+#income{ color: green; }
+#expense{ color: red; }
+#balance{ color: #333; }
+
+.filter{
+    display: flex;
+    justify-content: space-between;
+    margin: 15px 0;
+}
+
+.filter button{
+    flex: 1;
+    margin: 0 4px;
+    padding: 6px;
+    border: none;
+    border-radius: 20px;
+    cursor: pointer;
+    background: #eee;
+    transition: 0.3s;
+}
+
+.filter button:hover{
+    background: #667eea;
+    color: white;
+}
+
+ul{
+    list-style: none;
+    padding: 0;
+}
+
+li{
+    display: flex;
+    justify-content: space-between;
+    padding: 10px;
+    margin: 6px 0;
+    border-radius: 10px;
+    animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn{
+    from{opacity:0; transform:translateX(-20px);}
+    to{opacity:1; transform:translateX(0);}
+}
+
+.income{
+    background: #e6fff3;
+    border-left: 5px solid green;
+    color: green;
+}
+
+.expense{
+    background: #ffeaea;
+    border-left: 5px solid red;
+    color: red;
+}
+
+.delete{
+    cursor: pointer;
+    font-weight: bold;
+}
+
+canvas{
+    margin-top: 15px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>💰 Budget Tracker</h1>
+
+    <div class="form">
+        <input type="text" id="desc" placeholder="Description">
+        <input type="number" id="amount" placeholder="Amount">
+        <select id="type">
+            <option value="income">Income</option>
+            <option value="expense">Expense</option>
+        </select>
+        <button onclick="addTransaction()">➕ Add Transaction</button>
+    </div>
+
+    <div class="totals">
+        <p>Total Income <span id="income">₹0</span></p>
+        <p>Total Expense <span id="expense">₹0</span></p>
+        <p>Balance <span id="balance">₹0</span></p>
+    </div>
+
+    <div class="filter">
+        <button onclick="filterTransactions('all')">All</button>
+        <button onclick="filterTransactions('income')">Income</button>
+        <button onclick="filterTransactions('expense')">Expense</button>
+    </div>
+
+    <ul id="list"></ul>
+
+    <canvas id="chart"></canvas>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
+let chart;
+
+function addTransaction(){
+    const desc = descEl.value;
+    const amount = Number(amountEl.value);
+    const type = typeEl.value;
+
+    if(desc === "" || amount === "") return;
+
+    transactions.push({desc, amount, type});
+    localStorage.setItem("transactions", JSON.stringify(transactions));
+
+    descEl.value = "";
+    amountEl.value = "";
+
+    renderTransactions();
+}
+
+function deleteTransaction(index){
+    transactions.splice(index,1);
+    localStorage.setItem("transactions", JSON.stringify(transactions));
+    renderTransactions();
+}
+
+function renderTransactions(filter="all"){
+    list.innerHTML = "";
+    let income=0, expense=0;
+
+    transactions.forEach((t,i)=>{
+        if(filter!=="all" && t.type!==filter) return;
+
+        const li=document.createElement("li");
+        li.className=t.type;
+        li.innerHTML=`${t.desc} - ₹${t.amount}
+        <span class="delete" onclick="deleteTransaction(${i})">🗑</span>`;
+        list.appendChild(li);
+
+        t.type==="income"? income+=t.amount : expense+=t.amount;
+    });
+
+    incomeEl.innerText="₹"+income;
+    expenseEl.innerText="₹"+expense;
+    balanceEl.innerText="₹"+(income-expense);
+
+    updateChart(income,expense);
+}
+
+function filterTransactions(type){
+    renderTransactions(type);
+}
+
+function updateChart(income,expense){
+    if(chart) chart.destroy();
+    chart=new Chart(chartEl,{
+        type:"doughnut",
+        data:{
+            labels:["Income","Expense"],
+            datasets:[{
+                data:[income,expense],
+                backgroundColor:["#2ecc71","#e74c3c"]
+            }]
+        }
+    });
+}
+
+const descEl=document.getElementById("desc");
+const amountEl=document.getElementById("amount");
+const typeEl=document.getElementById("type");
+const list=document.getElementById("list");
+const incomeEl=document.getElementById("income");
+const expenseEl=document.getElementById("expense");
+const balanceEl=document.getElementById("balance");
+const chartEl=document.getElementById("chart");
+
+renderTransactions();
+</script>
+
+</body>
+</html>
